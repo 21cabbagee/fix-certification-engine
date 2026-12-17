@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>FIX 4.4 / 5.0 Certification Engine &amp; Order-Routing Validator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">FIX 4.4 / 5.0 SP2</span>
+      <div>
+        <h1>Institutional FIX Certification Engine &amp; Order-Routing Validator</h1>
+        <p class="subtitle">Python &middot; QuickFIX 1.16.0 C++ &middot; PostgreSQL Trade-Audit Log &middot; 56 Counterparty Suites</p>
+      </div>
+    </div>
+    <div class="health-strip" id="health-strip" aria-live="polite">
+      <span class="pill" id="pill-qf">QuickFIX: Checking&hellip;</span>
+      <span class="pill" id="pill-pg">PostgreSQL: Checking&hellip;</span>
+      <span class="pill" id="pill-cases">56 Suites Ready</span>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="tabs-shell">
+      <div class="tablist" role="tablist" aria-label="Certification workbench views">
+        <button type="button" role="tab" id="tab-sim" aria-selected="true" data-panel="panel-sim">Session &amp; Order Simulator</button>
+        <button type="button" role="tab" id="tab-suites" aria-selected="false" data-panel="panel-suites">Counterparty Suites (56)</button>
+        <button type="button" role="tab" id="tab-validator" aria-selected="false" data-panel="panel-validator">Schema &amp; Tag-Value Validator</button>
+        <button type="button" role="tab" id="tab-audit" aria-selected="false" data-panel="panel-audit">PostgreSQL Audit &amp; Blotter</button>
+      </div>
+
+      <!-- PANEL 1: Session & Order Simulator -->
+      <section role="tabpanel" id="panel-sim" aria-labelledby="tab-sim" tabindex="0">
+        <div class="panel-inner">
+          <div class="session-toolbar card">
+            <div class="toolbar-row">
+              <label class="field-inline">
+                <span>Active Session</span>
+                <select id="sim-session-select"></select>
+              </label>
+              <div class="session-meta" id="sim-session-meta">
+                <span class="status-badge" id="sim-status-badge">DISCONNECTED</span>
+                <span>Proto: <strong id="sim-proto">FIX.4.4</strong></span>
+                <span>InSeq: <strong id="sim-in-seq">1</strong></span>
+                <span>OutSeq: <strong id="sim-out-seq">1</strong></span>
+              </div>
+              <div class="btn-group">
+                <button type="button" class="btn primary" data-admin="A">Logon (35=A)</button>
+                <button type="button" class="btn" data-admin="A_RESET">Logon Reset (141=Y)</button>
+                <button type="button" class="btn" data-admin="0">Heartbeat (35=0)</button>
+                <button type="button" class="btn" data-admin="1">TestReq (35=1)</button>
+                <button type="button" class="btn warn" data-admin="GAP">Inject Gap</button>
+                <button type="button" class="btn" data-admin="2">ResendReq (35=2)</button>
+                <button type="button" class="btn danger" data-admin="5">Logout (35=5)</button>
+                <button type="button" class="btn accent" id="btn-qf-tcp">Run QuickFIX TCP Socket</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-two">
+            <div class="card">
+              <div class="card-head">
+                <h2>Order-Routing Console (35=D / F / G)</h2>
+                <div class="preset-pills">
+                  <button type="button" class="chip" data-preset="eq-limit">AAPL Limit</button>
+                  <button type="button" class="chip" data-preset="eq-mkt">MSFT Mkt</button>
+                  <button type="button" class="chip" data-preset="eq-ioc">NVDA IOC</button>
+                  <button type="button" class="chip" data-preset="fut-es">ESZ6 Futures</button>
+                  <button type="button" class="chip" data-preset="fut-cl">CLF7 NYMEX</button>
+                </div>
+              </div>
+              <form id="order-form" class="form-grid">
+                <label>
+                  <span>Action (35)</span>
+                  <select name="action" id="ord-action">
+                    <option value="D">NewOrderSingle (35=D)</option>
+                    <option value="G">Cancel/Replace (35=G)</option>
+                    <option value="F">OrderCancel (35=F)</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Asset Class (167)</span>
+                  <select name="asset_class" id="ord-asset-class">
+                    <option value="EQUITY">Equity (CS)</option>
+                    <option value="FUTURES">Futures (FUT)</option>
+                  </select>
+                </label>
+                <label>
+                  <span>ClOrdID (11)</span>
+                  <input type="text" name="cl_ord_id" id="ord-cl-id" required>
+                </label>
+                <label>
+                  <span>OrigClOrdID (41)</span>
+                  <input type="text" name="orig_cl_ord_id" id="ord-orig-id" placeholder="Required for F / G">
+                </label>
+                <label>
+                  <span>Symbol (55)</span>
+                  <input type="text" name="symbol" id="ord-symbol" value="AAPL" required>
+                </label>
+                <label>
+                  <span>Side (54)</span>
+                  <select name="side" id="ord-side">
+                    <option value="1">1 - Buy</option>
+                    <option value="2">2 - Sell</option>
+                    <option value="5">5 - Sell Short</option>
+                  </select>
+                </label>
+                <label>
+                  <span>OrdType (40)</span>
+                  <select name="ord_type" id="ord-type">
+                    <option value="2">2 - Limit</option>
+                    <option value="1">1 - Market</option>
+                    <option value="3">3 - Stop</option>
+                    <option value="4">4 - Stop Limit</option>
+                  </select>
+                </label>
+                <label>
+                  <span>TimeInForce (59)</span>
+                  <select name="time_in_force" id="ord-tif">
+                    <option value="0">0 - Day</option>
+                    <option value="1">1 - GTC</option>
+                    <option value="3">3 - IOC</option>
+                    <option value="4">4 - FOK</option>
+                  </select>
+                </label>
+                <label>
+                  <span>OrderQty (38)</span>
+                  <input type="number" step="1" name="order_qty" id="ord-qty" value="100" required>
+                </label>
+                <label>
+                  <span>Price (44)</span>
+                  <input type="number" step="0.01" name="price" id="ord-price" value="190.00">
+                </label>
+                <label>
+                  <span>MaturityMonth (200)</span>
+                  <input type="text" name="maturity_month_year" id="ord-maturity" placeholder="e.g. 202612">
+                </label>
+                <label>
+                  <span>Exchange (207)</span>
+                  <input type="text" name="security_exchange" id="ord-exchange" value="XNAS">
+                </label>
+                <div class="form-actions">
+                  <button type="submit" class="btn primary">Send FIX Order Message</button>
+                </div>
+              </form>
+
+              <div class="divider"></div>
+              <form id="fill-form" class="fill-bar">
+                <strong>Simulate Venue Fill (35=8, 150=F):</strong>
+                <input type="text" id="fill-cl-id" placeholder="Working ClOrdID" required>
+                <input type="number" id="fill-qty" step="1" value="50" placeholder="Fill Qty" required>
+                <input type="number" id="fill-px" step="0.01" value="190.00" placeholder="Fill Px" required>
+                <button type="submit" class="btn accent">Execute Fill</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>Live FIX Wire Stream (Click row to inspect tags)</h2>
+                <button type="button" class="btn" id="btn-refresh-wire">Refresh</button>
+              </div>
+              <div tabindex="0" role="region" aria-labelledby="wire-caption" class="table-wrapper">
+                <table>
+                  <caption id="wire-caption" class="sr-only">Live FIX inbound and outbound wire messages</caption>
+                  <thead>
+                    <tr>
+                      <th>Dir</th>
+                      <th>Seq</th>
+                      <th>Type</th>
+                      <th>Valid</th>
+                      <th>Wire Preview (Tag=Value)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="wire-stream-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 2: Counterparty Suites -->
+      <section role="tabpanel" id="panel-suites" aria-labelledby="tab-suites" hidden>
+        <div class="panel-inner">
+          <div class="card">
+            <div class="toolbar-row">
+              <div class="btn-group">
+                <label class="field-inline">
+                  <span>Suite Filter</span>
+                  <select id="suite-filter">
+                    <option value="">All 6 Suites (56 Cases)</option>
+                    <option value="Session & Admin Lifecycle">Session &amp; Admin Lifecycle (10)</option>
+                    <option value="Sequence-Number Recovery">Sequence-Number Recovery (8)</option>
+                    <option value="Tag-Value Schema Validation">Tag-Value Schema Validation (10)</option>
+                    <option value="Equities Order-Routing">Equities Order-Routing (14)</option>
+                    <option value="Futures Order-Routing">Futures Order-Routing (10)</option>
+                    <option value="PostgreSQL Audit & QuickFIX TCP">PostgreSQL Audit &amp; QuickFIX TCP (4)</option>
+                  </select>
+                </label>
+                <label class="field-inline">
+                  <span>Protocol</span>
+                  <select id="protocol-filter">
+                    <option value="">FIX 4.4 + 5.0 SP2</option>
+                    <option value="FIX.4.4">FIX 4.4</option>
+                    <option value="FIXT.1.1">FIXT.1.1 / 5.0 SP2</option>
+                  </select>
+                </label>
+              </div>
+              <button type="button" class="btn primary" id="btn-run-suites">Run Certification Suites</button>
+            </div>
+
+            <div class="kpi-grid" id="suite-kpis">
+              <div class="kpi"><span>Total Cases</span><strong id="kpi-total">56</strong></div>
+              <div class="kpi"><span>Passed</span><strong class="text-ok" id="kpi-passed">&mdash;</strong></div>
+              <div class="kpi"><span>Failed</span><strong class="text-err" id="kpi-failed">&mdash;</strong></div>
+              <div class="kpi"><span>Duration</span><strong id="kpi-duration">&mdash;</strong></div>
+              <div class="kpi"><span>PostgreSQL Run ID</span><strong id="kpi-run-id">&mdash;</strong></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div tabindex="0" role="region" aria-labelledby="suites-caption" class="table-wrapper tall">
+              <table>
+                <caption id="suites-caption" class="sr-only">Counterparty certification suite results</caption>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Suite</th>
+                    <th>Counterparty</th>
+                    <th>Protocol</th>
+                    <th>Asset</th>
+                    <th>Test Scenario</th>
+                    <th>Result</th>
+                    <th>Time</th>
+                  </tr>
+                </thead>
+                <tbody id="suites-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 3: Schema & Tag-Value Validator -->
+      <section role="tabpanel" id="panel-validator" aria-labelledby="tab-validator" hidden>
+        <div class="panel-inner">
+          <div class="card">
+            <div class="card-head">
+              <h2>FIX 4.4 / 5.0 SP2 Wire &amp; QuickFIX DataDictionary Validator</h2>
+              <div class="preset-pills">
+                <button type="button" class="chip" data-val-preset="valid44">Valid 4.4 Equity</button>
+                <button type="button" class="chip" data-val-preset="valid50">Valid 5.0 Futures</button>
+                <button type="button" class="chip" data-val-preset="bad-cs">Bad CheckSum (10)</button>
+                <button type="button" class="chip" data-val-preset="bad-fut">Futures Missing 200</button>
+                <button type="button" class="chip" data-val-preset="bad-px">Limit Missing 44</button>
+              </div>
+            </div>
+            <textarea id="val-raw-input" rows="4" spellcheck="false" aria-label="Raw FIX message input"></textarea>
+            <div class="toolbar-row" style="margin-top: 0.75rem;">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="val-strict-qf" checked>
+                <span>Enforce QuickFIX XML DataDictionary (FIX44.xml / FIXT11.xml / FIX50SP2.xml)</span>
+              </label>
+              <button type="button" class="btn primary" id="btn-validate-raw">Validate Tag-Value Schema</button>
+            </div>
+            <div id="val-banner" class="val-banner" hidden></div>
+          </div>
+
+          <div class="card">
+            <div tabindex="0" role="region" aria-labelledby="val-table-caption" class="table-wrapper">
+              <table>
+                <caption id="val-table-caption" class="sr-only">Decoded FIX fields and validation diagnostics</caption>
+                <thead>
+                  <tr>
+                    <th>Tag</th>
+                    <th>Field Name</th>
+                    <th>Raw Value</th>
+                    <th>Dictionary Enum</th>
+                    <th>Status</th>
+                    <th>Diagnostic Note</th>
+                  </tr>
+                </thead>
+                <tbody id="val-fields-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PANEL 4: PostgreSQL Audit & Blotter -->
+      <section role="tabpanel" id="panel-audit" aria-labelledby="tab-audit" hidden>
+        <div class="panel-inner">
+          <div class="kpi-grid" id="pg-kpis">
+            <div class="kpi"><span>Sessions</span><strong id="pg-sessions">0</strong></div>
+            <div class="kpi"><span>Wire Messages</span><strong id="pg-messages">0</strong></div>
+            <div class="kpi"><span>Orders</span><strong id="pg-orders">0</strong></div>
+            <div class="kpi"><span>Executions (35=8)</span><strong id="pg-execs">0</strong></div>
+            <div class="kpi"><span>Seq Recovery Events</span><strong id="pg-seq">0</strong></div>
+            <div class="kpi"><span>Cert Runs</span><strong id="pg-runs">0</strong></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>PostgreSQL Order Blotter (fix_orders)</h2>
+              <button type="button" class="btn" id="btn-refresh-audit">Refresh PostgreSQL</button>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="orders-caption" class="table-wrapper">
+              <table>
+                <caption id="orders-caption" class="sr-only">Order blotter from PostgreSQL</caption>
+                <thead>
+                  <tr>
+                    <th>Session</th>
+                    <th>ClOrdID</th>
+                    <th>Asset</th>
+                    <th>Symbol</th>
+                    <th>Maturity / Exch</th>
+                    <th>Side</th>
+                    <th>Qty</th>
+                    <th>CumQty</th>
+                    <th>Leaves</th>
+                    <th>Px / AvgPx</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-orders-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid-two">
+            <div class="card">
+              <h2>ExecutionReport Audit (fix_executions)</h2>
+              <div tabindex="0" role="region" aria-labelledby="execs-caption" class="table-wrapper">
+                <table>
+                  <caption id="execs-caption" class="sr-only">Execution reports from PostgreSQL</caption>
+                  <thead>
+                    <tr>
+                      <th>ExecID</th>
+                      <th>Symbol</th>
+                      <th>ExecType</th>
+                      <th>LastQty</th>
+                      <th>LastPx</th>
+                      <th>CumQty</th>
+                      <th>Leaves</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-execs-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>Sequence Recovery Audit (sequence_recovery_events)</h2>
+              <div tabindex="0" role="region" aria-labelledby="seq-caption" class="table-wrapper">
+                <table>
+                  <caption id="seq-caption" class="sr-only">Sequence recovery events from PostgreSQL</caption>
+                  <thead>
+                    <tr>
+                      <th>Session</th>
+                      <th>Event</th>
+                      <th>Exp</th>
+                      <th>Recv</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-seq-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Native Modal Dialog for Wire / Tag-Value Inspection -->
+  <dialog id="inspect-dialog" closedby="any" aria-labelledby="inspect-title">
+    <div class="dialog-head">
+      <h1 id="inspect-title">FIX Wire &amp; Tag-Value Inspector</h1>
+      <form method="dialog">
+        <button class="btn" value="close" autofocus>Close</button>
+      </form>
+    </div>
+    <div id="inspect-summary" class="inspect-summary"></div>
+    <pre id="inspect-raw" class="raw-box"></pre>
+    <div id="inspect-assertions"></div>
+    <div tabindex="0" role="region" aria-labelledby="modal-tags-cap" class="table-wrapper" style="max-block-size: 320px;">
+      <table>
+        <caption id="modal-tags-cap" class="sr-only">Parsed FIX tags</caption>
+        <thead>
+          <tr>
+            <th>Tag</th>
+            <th>Field Name</th>
+            <th>Value</th>
+            <th>Enum Meaning</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="inspect-tags-body"></tbody>
+      </table>
+    </div>
+  </dialog>
+
+  <script src="browser_fix_runtime.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
